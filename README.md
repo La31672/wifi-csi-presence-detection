@@ -1,0 +1,36 @@
+# WiFi CSI Presence Detection
+
+Device-free presence detection with ESP32-S3 boards and WiFi Channel State Information (CSI).
+A person entering a zone changes the WiFi signal between the boards; an AI model learns to tell
+"zone empty" from "person in zone". No camera, and the person carries nothing.
+
+Semester project for **Introduction to Artificial Intelligence** at SEEU.
+
+## Setup
+
+- **3× ESP32-S3 senders** broadcast packets over ESP-NOW on one fixed channel.
+- **1× ESP32-S3 receiver** measures CSI from all three senders and streams it to the laptop over USB.
+- **Laptop** runs the Python logger, feature extraction and the models.
+
+## Repository structure
+
+| Folder | Contents |
+| --- | --- |
+| `firmware/` | Sender and receiver code (ESP-IDF), based on Espressif's esp-csi examples |
+| `logger/` | Python script: reads the receiver over USB and saves CSV files |
+| `analysis/` | Preprocessing, features and models (threshold baseline, Random Forest, SVM) |
+| `data/` | Recordings |
+| `docs/` | Project Canvas, Data Card, Decision Log, AI Use Log |
+
+## Status
+
+- [x] AI models chosen: Random Forest (main), SVM (comparison), threshold baseline
+- [x] CSI data format studied from esp-csi and similar ESP32-S3 projects
+- [x] Hardware ready
+- [ ] ESP-IDF installed; `csi_send` / `csi_recv` built and flashed
+- [ ] Python logger saving CSV files
+- [ ] First labelled recordings
+
+## Author
+
+Lorik Alimi
