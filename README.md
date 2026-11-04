@@ -12,6 +12,14 @@ Semester project for **Introduction to Artificial Intelligence** at SEEU.
 - **1× ESP32-S3 receiver** measures CSI from all three senders and streams it to the laptop over USB.
 - **Laptop** runs the Python logger, feature extraction and the models.
 
+## Quick start
+
+```bash
+pip install -r requirements.txt
+python logger/csi_logger.py --port /dev/cu.usbmodem1101 --label empty --seconds 120
+python analysis/train.py --data "data/raw/*.csv"
+```
+
 ## Repository structure
 
 | Folder | Contents |
@@ -30,7 +38,8 @@ Semester project for **Introduction to Artificial Intelligence** at SEEU.
 - [x] ESP-IDF v5.5 installed on macOS
 - [x] `csi_send` / `csi_recv` examples built for ESP32-S3
 - [ ] Boards flashed and first CSI data seen
-- [ ] Python logger saving CSV files
+- [x] Python logger saving CSV files (tested on a saved log)
+- [x] Feature + model pipeline tested on practice data (Random Forest 92.6% vs. baseline 81.5%)
 - [ ] First labelled recordings
 
 ## Author

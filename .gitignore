@@ -16,3 +16,9 @@ dependencies.lock
 .idea/
 .DS_Store
 Thumbs.db
+
+# Other projects' data used for practice (clone separately)
+data/external/
+
+# Trained models
+analysis/models/
