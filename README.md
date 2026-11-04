@@ -27,7 +27,9 @@ Semester project for **Introduction to Artificial Intelligence** at SEEU.
 - [x] AI models chosen: Random Forest (main), SVM (comparison), threshold baseline
 - [x] CSI data format studied from esp-csi and similar ESP32-S3 projects
 - [x] Hardware ready
-- [ ] ESP-IDF installed; `csi_send` / `csi_recv` built and flashed
+- [x] ESP-IDF v5.5 installed on macOS
+- [x] `csi_send` / `csi_recv` examples built for ESP32-S3
+- [ ] Boards flashed and first CSI data seen
 - [ ] Python logger saving CSV files
 - [ ] First labelled recordings
 
