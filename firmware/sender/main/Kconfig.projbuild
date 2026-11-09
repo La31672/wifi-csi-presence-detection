@@ -1,0 +1,18 @@
+menu "CSI sender (WiFi presence project)"
+
+    config CSI_SENDER_ID
+        int "Sender number (last byte of the MAC address)"
+        range 0 9
+        default 1
+        help
+            The sender uses MAC address 1a:00:00:00:00:0N, where N is this number.
+            Use 1, 2 and 3 for the three senders. 0 is the original esp-csi example address.
+
+    config SEND_FREQUENCY
+        int "Packets per second"
+        range 1 200
+        default 30
+        help
+            How many ESP-NOW packets the sender broadcasts per second.
+
+endmenu

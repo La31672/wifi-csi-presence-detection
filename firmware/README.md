@@ -1,18 +1,31 @@
 # Firmware
 
-ESP-IDF code for the boards, starting from the `csi_send` and `csi_recv` examples in
-[espressif/esp-csi](https://github.com/espressif/esp-csi).
+ESP-IDF code for the boards, based on the `csi_send` and `csi_recv` examples in
+[espressif/esp-csi](https://github.com/espressif/esp-csi) (Apache-2.0; the licence headers are kept).
 
-- `sender/`: broadcasts ESP-NOW packets at a fixed rate (start: ~30 packets/s) on one channel.
-  Each of the 3 senders gets its own MAC address so the receiver can tell them apart.
-- `receiver/`: captures CSI from all three senders (filtered by MAC address) and prints one line
-  per packet over the native USB port.
+- `sender/`: broadcasts ESP-NOW packets on channel 11 (40 MHz). **Changed:** each sender has its
+  own MAC address `1a:00:00:00:00:0N` (N = sender number, set at build time) and sends
+  30 packets/s by default instead of 100.
+- `receiver/`: captures CSI and prints one `CSI_DATA` line per packet. **Changed:** accepts all
+  senders `1a:00:00:00:00:00` to `…:09` instead of only `…:00`, and no longer prints a
+  `compensate_gain` log line for every packet (it doubled the serial traffic and split lines).
 
-Planned changes to the examples:
+Every change is marked with a "Changed for this project" comment in `main/app_main.c`.
 
-1. Give each sender a unique MAC address.
-2. Make the receiver accept all three sender MAC addresses.
-3. Keep the example's ESP-NOW rate (802.11n MCS0) and channel the same on all boards.
+## Flashing my firmware (3 senders + 1 receiver)
+
+```bash
+. ~/esp/esp-idf/export.sh            # once per Terminal window
+cd ~/wifi-csi-presence-detection
+
+./firmware/flash_sender.sh 1 /dev/cu.usbmodem1101    # board 1 -> 1a:00:00:00:00:01
+./firmware/flash_sender.sh 2 /dev/cu.usbmodem1101    # board 2 -> 1a:00:00:00:00:02
+./firmware/flash_sender.sh 3 /dev/cu.usbmodem1101    # board 3 -> 1a:00:00:00:00:03
+./firmware/flash_receiver.sh /dev/cu.usbmodem1101    # board 4, opens the monitor (exit: Ctrl+])
+```
+
+Check the port with `ls /dev/cu.*` each time. After flashing, unplug each sender and power it
+from a charger; if a board shows `waiting for download`, press RST once.
 
 ## Setup on macOS (what I used)
 

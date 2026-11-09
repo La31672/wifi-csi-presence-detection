@@ -96,6 +96,8 @@ def main():
     ap.add_argument("--skip-start", type=float, default=10.0,
                     help="seconds dropped at the start of every recording (leaving the room)")
     ap.add_argument("--report", default=None, help="markdown file for the results")
+    ap.add_argument("--save-model", default=None,
+                    help="save the Random Forest trained on all sessions, e.g. analysis/models/presence_rf.joblib")
     args = ap.parse_args()
 
     sessions = load_sessions(args)
@@ -141,6 +143,17 @@ def main():
 
     rf = models["Random Forest"]().fit(feats[feature_cols], y)
     importance = pd.Series(rf.feature_importances_, index=feature_cols).sort_values(ascending=False)
+
+    if args.save_model:
+        # The final model is trained on ALL sessions; the scores above come from held-out tests.
+        import joblib
+        out = Path(args.save_model)
+        out.parent.mkdir(parents=True, exist_ok=True)
+        links = sorted({c.split("__")[0] for c in feature_cols})
+        joblib.dump({"model": rf, "feature_cols": feature_cols, "links": links,
+                     "window": args.window, "step": args.step,
+                     "trained_on": sorted(feats["session"].unique())}, out)
+        print(f"Model saved to {out} (senders: {', '.join(links)})")
 
     pd.set_option("display.float_format", lambda v: f"{v:.3f}")
     print("\nLeave-one-session-out results (all windows):")

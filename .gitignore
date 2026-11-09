@@ -22,3 +22,10 @@ data/external/
 
 # Trained models
 analysis/models/
+
+# ESP-IDF generated files in my firmware projects
+firmware/*/build*/
+firmware/*/sdkconfig
+firmware/*/sdkconfig.old
+firmware/*/managed_components/
+firmware/*/dependencies.lock

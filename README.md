@@ -17,7 +17,8 @@ Semester project for **Introduction to Artificial Intelligence** at SEEU.
 ```bash
 pip install -r requirements.txt
 python logger/csi_logger.py --port /dev/cu.usbmodem1101 --label empty --seconds 120
-python analysis/train.py --data "data/raw/*.csv"
+python analysis/train.py --data "data/raw/*.csv" --save-model analysis/models/presence_rf.joblib
+python live/live_view.py --port /dev/cu.usbmodem1101
 ```
 
 ## Repository structure
@@ -27,6 +28,7 @@ python analysis/train.py --data "data/raw/*.csv"
 | `firmware/` | Sender and receiver code (ESP-IDF), based on Espressif's esp-csi examples |
 | `logger/` | Python script: reads the receiver over USB and saves CSV files |
 | `analysis/` | Preprocessing, features and models (threshold baseline, Random Forest, SVM) |
+| `live/` | Live view: signal graphs and live presence detection with the trained model |
 | `data/` | Recordings |
 | `docs/` | Project Canvas, Data Card, Decision Log, AI Use Log |
 
@@ -41,7 +43,10 @@ python analysis/train.py --data "data/raw/*.csv"
 - [x] First test on my own data: Random Forest 93.1%, threshold baseline 87.7% (1 sender, empty vs. walking)
 - [x] Python logger saving CSV files (tested on a saved log)
 - [x] Feature + model pipeline tested on practice data (Random Forest 92.6% vs. baseline 81.5%)
-- [ ] More recordings: 3 senders, person standing still, different days
+- [x] Live view: signal graphs + live detection with the trained model (tested by replaying my recordings)
+- [x] Firmware for 3 senders (own MAC per sender) and a receiver that accepts all three
+- [ ] Flash the 3-sender firmware and record with all senders
+- [ ] More recordings: person standing still, different days
 
 ## Author
 

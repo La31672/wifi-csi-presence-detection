@@ -13,3 +13,5 @@
 | 2026-11-09 | Excluded `empty_01` (renamed `bad_...`) | I was sitting near the boards while recording it, so it was not really empty |
 | 2026-11-09 | Calibrate every recording on a *different* empty recording | A file calibrated on itself looks normal by construction, which made the first test too optimistic |
 | 2026-11-09 | Replaced calibration-relative features with features computed inside each window; skip the first 10 s of each recording | The signal level jumped up to 13 dB between empty recordings minutes apart (honest test: RF 66%); movement inside a window was 4-10x higher with a person (RF 93.1%) |
+| 2026-11-09 | My own sender/receiver firmware based on esp-csi: sender MAC 1a:00:00:00:00:0N, 30 packets/s; receiver accepts all my senders and no longer logs a gain line per packet | The example uses one fixed MAC; the per-packet log line doubled serial traffic and split CSI lines |
+| 2026-11-09 | Live view with the saved Random Forest and 2-of-3 smoothing | The MVP needs a live "empty / person" display; smoothing cuts single-window false alarms |
