@@ -27,11 +27,15 @@ python analysis/train.py --ialr data/external/csi-motion-detection --report anal
 1. **Amplitude:** CSI bytes come in (imaginary, real) pairs; amplitude = sqrt(real² + imaginary²).
 2. **Preprocessing:** drop subcarriers that are always about zero; divide each packet by its mean amplitude (removes the ESP32's automatic gain jumps).
 3. **Windows:** 1.5 s, every 0.75 s, per sender, after skipping the first 10 s; windows that mix labels are dropped.
-4. **Features per sender, inside each window only:** how much each subcarrier varies over time (mean, 90th percentile, max), packet-to-packet change, share of energy at 0.5–5 Hz, RSSI spread.
+4. **Features per sender, inside each window only, independent of signal strength:**
+   - `motion_ratio`, `motion_ratio_p90`: slow movement (5-packet moving average) divided by packet-to-packet noise, median and 90th percentile over subcarriers
+   - `band_power`: share of signal energy at 0.5–5 Hz (body movement)
+   - `rssi_std`: RSSI spread
 
-No calibration recording is needed. A first version compared each window with an empty-room
-calibration, but in my recordings the signal level jumped by up to 13 dB between two empty
-recordings a few minutes apart, so those features were unreliable (see the Decision Log).
+No calibration recording is needed. Two earlier feature sets failed on my data (see the Decision Log):
+calibration-relative features (the signal level jumped up to 13 dB between empty recordings) and raw
+variation features (an empty room with a strong, clean signal looked like someone fidgeting).
+Movement relative to noise was 0.41–0.43 in all three empty rooms, whatever the signal strength.
 
 ## Models
 
@@ -47,22 +51,26 @@ in both training and test data. Reported: accuracy, F1, detection rate and false
 
 ## Results
 
-**My recordings, 9 Nov 2026** (1 sender, empty vs. walking, 3 + 3 one-minute files), see
-[`results/first_real_test.md`](results/first_real_test.md):
+**My recordings, 9 Nov 2026** (1 sender; 3 empty, 3 walking, 3 fidgeting; 1 minute each), see
+[`results/with_fidget.md`](results/with_fidget.md). Share of windows called "person":
 
-| Model | Accuracy | False alarms (share of empty windows) |
-| --- | ---: | ---: |
-| Threshold baseline | 87.7% | 20.0% |
-| **Random Forest** | **93.1%** | **9.2%** |
-| SVM | 92.1% | 12.3% |
+| Behaviour | Threshold baseline | Random Forest | SVM |
+| --- | ---: | ---: | ---: |
+| empty (false alarms) | 11.8% | 15.9% | **8.2%** |
+| fidgeting in place | 63.6% | **88.7%** | 81.5% |
+| walking | 99.5% | 100% | 99.5% |
+| **accuracy overall** | 83.8% | **90.9%** | **90.9%** |
+
+The simple rule misses a third of the fidgeting windows; the learned models catch most of them.
+Only 3 empty recordings so far: more are needed, at different signal levels and times of day.
 
 **Practice data** (10 IALR sessions, one ESP32-S3 link, empty vs. moving), see
 [`results/ialr_practice.md`](results/ialr_practice.md):
 
 | Model | Accuracy | False alarms |
 | --- | ---: | ---: |
-| Threshold baseline | 73.5% | 4.1% |
-| **Random Forest** | **92.9%** | 9.3% |
-| SVM | 90.9% | 8.3% |
+| Threshold baseline | 69.5% | 28.0% |
+| **Random Forest** | **92.2%** | 9.1% |
+| SVM | 91.9% | 7.1% |
 
 Still small data: next come more recordings, 3 senders, and a person standing still.

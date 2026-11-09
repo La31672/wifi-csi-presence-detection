@@ -90,7 +90,7 @@ class LiveDetector:
                 feats[link] = dict(zip(cp.FEATURE_NAMES, cp.window_features(a, rssi, fs)))
                 shapes[link] = a.mean(axis=0)
                 h = self.history.setdefault(link, deque())
-                h.append((now, feats[link]["std_mean"]))
+                h.append((now, feats[link]["motion_ratio"]))
                 while h and h[0][0] < now - HISTORY_S:
                     h.popleft()
 
@@ -171,7 +171,7 @@ def run_gui(det, args, stop, done):
     info_txt = ax_status.text(0.5, -0.12, "", ha="center", va="bottom", fontsize=11, color="#444",
                               transform=ax_status.transAxes)
     ax_move.set_title("Movement in the signal per sender (last 30 s)", loc="left", fontsize=11)
-    ax_move.set_ylabel("variation")
+    ax_move.set_ylabel("movement / noise")
     ax_move.set_xlabel("seconds ago")
     ax_shape.set_title("Signal shape across subcarriers (now)", loc="left", fontsize=11)
     ax_shape.set_xlabel("subcarrier")

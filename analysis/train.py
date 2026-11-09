@@ -2,8 +2,8 @@
 
 Models
 ------
-- Threshold baseline: alarm when the signal varies more than X inside a
-  window (X is chosen on the training sessions). No learning.
+- Threshold baseline: alarm when the movement-vs-noise ratio is above X
+  (X is chosen on the training sessions). No learning.
 - Random Forest: main model.
 - SVM (RBF kernel): comparison.
 
@@ -84,7 +84,7 @@ class ThresholdBaseline:
 def make_models(feature_cols):
     # Average the variation ratio over all links for the one-feature baseline.
     return {
-        "Threshold baseline": lambda: ThresholdBaseline("std_mean__all"),
+        "Threshold baseline": lambda: ThresholdBaseline("motion_ratio__all"),
         "Random Forest": lambda: RandomForestClassifier(
             n_estimators=300, min_samples_leaf=2, class_weight="balanced", random_state=0, n_jobs=-1),
         "SVM": lambda: make_pipeline(StandardScaler(), SVC(kernel="rbf", C=1.0, class_weight="balanced")),
@@ -115,7 +115,7 @@ def main():
     feature_cols = [c for c in feats.columns if "__" in c]
     if feats[feature_cols].isna().any().any():
         raise SystemExit("Sessions have different links (sender MACs); use the same senders in every recording.")
-    feats["std_mean__all"] = feats[[c for c in feature_cols if c.endswith("__std_mean")]].mean(axis=1)
+    feats["motion_ratio__all"] = feats[[c for c in feature_cols if c.endswith("__motion_ratio")]].mean(axis=1)
 
     print(f"{len(sessions)} sessions, {len(feats)} windows "
           f"({int((feats.y == 0).sum())} empty, {int((feats.y == 1).sum())} person), "
@@ -128,7 +128,7 @@ def main():
         Xtr, ytr = feats.loc[~test], feats.loc[~test, "y"].to_numpy()
         Xte = feats.loc[test]
         for name, make in models.items():
-            cols = ["std_mean__all"] if name == "Threshold baseline" else feature_cols
+            cols = ["motion_ratio__all"] if name == "Threshold baseline" else feature_cols
             m = make().fit(Xtr[cols], ytr)
             preds[name][test.to_numpy()] = m.predict(Xte[cols])
 

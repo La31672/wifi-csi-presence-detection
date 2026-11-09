@@ -10,7 +10,7 @@ Steps
                       (removes the ESP32's automatic gain jumps).
 3. Windows         -> 1-2 s windows per link, labelled by majority; the first
                       10 s of each recording are skipped.
-4. Features        -> how much the signal varies inside each window.
+4. Features        -> how much the signal moves inside each window, compared with its own noise.
 """
 
 from dataclasses import dataclass
@@ -117,19 +117,21 @@ def normalise(amp, keep):
 
 # ---------------------------------------------------------------- windows + features
 #
-# Features only look inside each window. An earlier version compared every window
-# with an empty-room calibration recording, but on my first real recordings the
-# signal level jumped by up to 13 dB between two empty recordings a few minutes
-# apart, which made calibration-relative features unreliable. Movement inside a
-# window, on the other hand, was 4-10x higher with a person present.
+# Features only look inside each window, and they compare movement with the
+# signal's own noise, so they do not depend on how strong the signal is.
+#
+# History (see docs/decision-log.md):
+# 1. Features relative to an empty-room calibration failed: the signal level
+#    jumped by up to 13 dB between empty recordings minutes apart.
+# 2. Raw variation features (std, packet-to-packet change) mixed up "clean signal"
+#    with "person": an empty room with a strong signal looked like someone
+#    fidgeting. Movement relative to noise was 0.41-0.43 in all empty rooms.
 
 FEATURE_NAMES = [
-    "std_mean",    # how much each subcarrier varies over time, averaged
-    "std_p90",     # same, 90th percentile across subcarriers
-    "std_max",     # same, maximum
-    "diff_mean",   # packet-to-packet change
-    "band_power",  # share of signal energy in 0.5-5 Hz (body movement)
-    "rssi_std",    # RSSI spread inside the window
+    "motion_ratio",      # slow movement / packet-to-packet noise, median over subcarriers
+    "motion_ratio_p90",  # same, 90th percentile over subcarriers
+    "band_power",        # share of signal energy in 0.5-5 Hz (body movement)
+    "rssi_std",          # RSSI spread inside the window
 ]
 
 
@@ -146,12 +148,15 @@ def _band_power(a, fs):
 
 
 def window_features(a, rssi, fs):
-    std = a.std(axis=0)
+    """Features of one window: a = normalised amplitudes (packets x subcarriers)."""
+    k = 5 if len(a) >= 8 else max(2, len(a) // 2)
+    kernel = np.ones(k) / k
+    slow = np.apply_along_axis(lambda c: np.convolve(c, kernel, mode="valid"), 0, a).std(axis=0)
+    noise = np.abs(np.diff(a, axis=0)).mean(axis=0) + EPS
+    ratio = slow / noise
     return [
-        float(std.mean()),
-        float(np.percentile(std, 90)),
-        float(std.max()),
-        float(np.abs(np.diff(a, axis=0)).mean()) if len(a) > 1 else 0.0,
+        float(np.median(ratio)),
+        float(np.percentile(ratio, 90)),
         _band_power(a, fs),
         float(rssi.std()),
     ]

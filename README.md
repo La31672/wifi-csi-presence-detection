@@ -46,7 +46,8 @@ python live/live_view.py --port /dev/cu.usbmodem1101
 - [x] Live view: signal graphs + live detection with the trained model (tested by replaying my recordings)
 - [x] Firmware for 3 senders (own MAC per sender) and a receiver that accepts all three
 - [ ] Flash the 3-sender firmware and record with all senders
-- [ ] More recordings: person standing still, different days
+- [x] Fidget recordings and per-behaviour results: Random Forest detects 88.7% of fidgeting windows vs. 63.6% for the threshold rule
+- [ ] More empty recordings, person standing still, different days
 
 ## Author
 
