@@ -2,8 +2,8 @@
 
 Models
 ------
-- Threshold baseline: alarm when the signal varies more than X times the
-  empty-room baseline (X is chosen on the training sessions). No learning.
+- Threshold baseline: alarm when the signal varies more than X inside a
+  window (X is chosen on the training sessions). No learning.
 - Random Forest: main model.
 - SVM (RBF kernel): comparison.
 
@@ -45,30 +45,6 @@ def load_sessions(args):
     return [cp.load_logger_csv(f) for f in files]
 
 
-def features_for(sess, sessions, args):
-    """Calibrate every recording on a *different* empty-room recording, as the
-    real system will work: calibrate once, then watch.
-
-    - A recording that holds both labels (e.g. the IALR sessions) calibrates on
-      its own first empty seconds.
-    - Otherwise (my one-label files) it uses the other empty recording of the
-      same day made closest before it, or the closest after it if none came
-      before. File names start with the date: 2026-11-10_empty_01.
-    """
-    if sess.y.min() == 0 and sess.y.max() == 1:
-        return cp.session_features(sess, args.window, args.step)
-    day = sess.name[:10]
-    empties = [o for o in sessions
-               if o is not sess and o.name[:10] == day and (o.y == 0).sum() >= 10]
-    if not empties:
-        raise SystemExit(f"{sess.name}: no other empty-room recording from the same day to calibrate with. "
-                         "Record at least two 'empty' sessions on every recording day.")
-    before = [o for o in empties if o.start <= sess.start]
-    ref = max(before, key=lambda o: o.start) if before else min(empties, key=lambda o: o.start)
-    print(f"  {sess.name}: calibrated with {ref.name}")
-    return cp.session_features(sess, args.window, args.step, baselines=cp.session_baselines(ref))
-
-
 def metrics(y, p):
     y, p = np.asarray(y), np.asarray(p)
     empty, person = y == 0, y == 1
@@ -103,7 +79,7 @@ class ThresholdBaseline:
 def make_models(feature_cols):
     # Average the variation ratio over all links for the one-feature baseline.
     return {
-        "Threshold baseline": lambda: ThresholdBaseline("var_ratio_mean__all"),
+        "Threshold baseline": lambda: ThresholdBaseline("std_mean__all"),
         "Random Forest": lambda: RandomForestClassifier(
             n_estimators=300, min_samples_leaf=2, class_weight="balanced", random_state=0, n_jobs=-1),
         "SVM": lambda: make_pipeline(StandardScaler(), SVC(kernel="rbf", C=1.0, class_weight="balanced")),
@@ -117,21 +93,22 @@ def main():
     src.add_argument("--ialr", help="folder of the cloned IALR csi-motion-detection repository")
     ap.add_argument("--window", type=float, default=1.5, help="window length in seconds")
     ap.add_argument("--step", type=float, default=0.75, help="step between windows in seconds")
+    ap.add_argument("--skip-start", type=float, default=10.0,
+                    help="seconds dropped at the start of every recording (leaving the room)")
     ap.add_argument("--report", default=None, help="markdown file for the results")
     args = ap.parse_args()
 
     sessions = load_sessions(args)
     if len(sessions) < 2:
         raise SystemExit("Need at least 2 recording sessions to test on unseen data.")
-    feats = pd.concat([features_for(s, sessions, args) for s in sessions], ignore_index=True)
+    feats = pd.concat([cp.session_features(s, args.window, args.step, args.skip_start) for s in sessions],
+                      ignore_index=True)
     if feats["y"].nunique() < 2:
-        raise SystemExit("After calibration there are test windows of only one class. Record longer "
-                         "sessions (the first 10 s of empty data are used for calibration) with both "
-                         "'empty' and 'person' recordings.")
+        raise SystemExit("Only one class in the data: record both 'empty' and 'person' sessions.")
     feature_cols = [c for c in feats.columns if "__" in c]
     if feats[feature_cols].isna().any().any():
         raise SystemExit("Sessions have different links (sender MACs); use the same senders in every recording.")
-    feats["var_ratio_mean__all"] = feats[[c for c in feature_cols if c.endswith("__var_ratio_mean")]].mean(axis=1)
+    feats["std_mean__all"] = feats[[c for c in feature_cols if c.endswith("__std_mean")]].mean(axis=1)
 
     print(f"{len(sessions)} sessions, {len(feats)} windows "
           f"({int((feats.y == 0).sum())} empty, {int((feats.y == 1).sum())} person), "
@@ -144,7 +121,7 @@ def main():
         Xtr, ytr = feats.loc[~test], feats.loc[~test, "y"].to_numpy()
         Xte = feats.loc[test]
         for name, make in models.items():
-            cols = ["var_ratio_mean__all"] if name == "Threshold baseline" else feature_cols
+            cols = ["std_mean__all"] if name == "Threshold baseline" else feature_cols
             m = make().fit(Xtr[cols], ytr)
             preds[name][test.to_numpy()] = m.predict(Xte[cols])
 

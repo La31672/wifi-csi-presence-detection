@@ -8,10 +8,9 @@ Steps
 1. Load a session  -> time (s), amplitude matrix (packets x subcarriers), RSSI, label, link.
 2. Preprocess      -> drop dead subcarriers, divide each packet by its mean amplitude
                       (removes the ESP32's automatic gain jumps).
-3. Calibrate       -> per link, the first seconds of "empty" data give the room's
-                      normal profile and normal amount of variation.
-4. Windows         -> 1-2 s windows per link, labelled by majority.
-5. Features        -> how much the signal varies, compared with the empty-room baseline.
+3. Windows         -> 1-2 s windows per link, labelled by majority; the first
+                      10 s of each recording are skipped.
+4. Features        -> how much the signal varies inside each window.
 """
 
 from dataclasses import dataclass
@@ -112,43 +111,21 @@ def normalise(amp, keep):
 
 
 # ---------------------------------------------------------------- windows + features
+#
+# Features only look inside each window. An earlier version compared every window
+# with an empty-room calibration recording, but on my first real recordings the
+# signal level jumped by up to 13 dB between two empty recordings a few minutes
+# apart, which made calibration-relative features unreliable. Movement inside a
+# window, on the other hand, was 4-10x higher with a person present.
 
 FEATURE_NAMES = [
-    "var_ratio_mean",   # temporal std per subcarrier / baseline std, averaged
-    "var_ratio_p90",    # same, 90th percentile across subcarriers
-    "var_ratio_max",    # same, maximum
-    "diff_ratio",       # packet-to-packet change / baseline change
-    "profile_dist",     # distance of the window's mean shape from the empty-room shape
-    "band_power",       # share of signal energy in 0.5-5 Hz (body movement)
-    "rssi_delta",       # mean RSSI minus baseline RSSI
-    "rssi_std",         # RSSI spread inside the window
+    "std_mean",    # how much each subcarrier varies over time, averaged
+    "std_p90",     # same, 90th percentile across subcarriers
+    "std_max",     # same, maximum
+    "diff_mean",   # packet-to-packet change
+    "band_power",  # share of signal energy in 0.5-5 Hz (body movement)
+    "rssi_std",    # RSSI spread inside the window
 ]
-
-
-@dataclass
-class Baseline:
-    keep: np.ndarray
-    profile: np.ndarray
-    std: np.ndarray
-    diff: float
-    dist: float
-    rssi: float
-
-
-def make_baseline(t, amp, rssi, y, seconds=10.0):
-    """Empty-room reference from the first `seconds` of empty data on this link."""
-    empty = np.where(y == 0)[0]
-    if len(empty) < 10:
-        raise ValueError("need at least some empty-room packets to calibrate")
-    t_empty = t[empty]
-    sel = empty[t_empty <= t_empty[0] + seconds]
-    keep = active_subcarriers(amp[sel])
-    a = normalise(amp[sel], keep)
-    profile = a.mean(axis=0)
-    std = a.std(axis=0) + EPS
-    diff = float(np.abs(np.diff(a, axis=0)).mean()) + EPS
-    dist = float(np.linalg.norm(a - profile, axis=1).mean()) + EPS
-    return Baseline(keep, profile, std, diff, dist, float(rssi[sel].mean())), sel
 
 
 def _band_power(a, fs):
@@ -163,80 +140,51 @@ def _band_power(a, fs):
     return float(band / total)
 
 
-def window_features(a, rssi, base, fs):
+def window_features(a, rssi, fs):
     std = a.std(axis=0)
-    ratio = std / base.std
     return [
-        float(ratio.mean()),
-        float(np.percentile(ratio, 90)),
-        float(ratio.max()),
-        float(np.abs(np.diff(a, axis=0)).mean() / base.diff) if len(a) > 1 else 0.0,
-        float(np.linalg.norm(a.mean(axis=0) - base.profile) / base.dist),
+        float(std.mean()),
+        float(np.percentile(std, 90)),
+        float(std.max()),
+        float(np.abs(np.diff(a, axis=0)).mean()) if len(a) > 1 else 0.0,
         _band_power(a, fs),
-        float(rssi.mean() - base.rssi),
         float(rssi.std()),
     ]
 
 
-def session_baselines(sess, calib_s=10.0):
-    """Empty-room baseline for every link of a session that contains empty data."""
-    out = {}
-    for li in sorted(set(sess.link)):
-        m = sess.link == li
-        base, sel = make_baseline(sess.t[m], sess.amp[m], sess.rssi[m], sess.y[m], calib_s)
-        out[li] = (base, (sess.t[m][sel].min(), sess.t[m][sel].max()))
-    return out
-
-
-def session_features(sess, window_s=1.5, step_s=0.75, calib_s=10.0, min_packets=5, purity=0.8,
-                     baselines=None):
+def session_features(sess, window_s=1.5, step_s=0.75, skip_start_s=10.0, min_packets=5, purity=0.8):
     """Features for one session: one row per time window, links side by side.
 
     Returns a DataFrame with columns <link>__<feature>, plus 'session', 't' and 'y'.
-    Windows that overlap the calibration period, mix labels, or have too few
-    packets on any link are dropped.
-
-    `baselines` (from session_baselines of an empty-room recording) is used for a
-    session that has no empty data of its own, e.g. a "person" recording.
+    The first `skip_start_s` seconds are dropped (that is when I start the logger
+    and leave the room). Windows that mix labels or have too few packets on any
+    link are dropped.
     """
     rows = {}
     links = sorted(set(sess.link))
-    calib = []          # (start, end) of each link's calibration data
     prepared = {}
-    own = baselines is None
     for li in links:
         m = sess.link == li
         t, amp, rssi, y = sess.t[m], sess.amp[m], sess.rssi[m], sess.y[m]
-        if own:
-            base, sel = make_baseline(t, amp, rssi, y, calib_s)
-            calib.append((t[sel].min(), t[sel].max()))
-        else:
-            if li not in baselines:
-                raise ValueError(f"no empty-room baseline for sender {li}")
-            base = baselines[li][0]
+        keep = active_subcarriers(amp)
         fs = (len(t) - 1) / (t[-1] - t[0] + EPS)
-        prepared[li] = (t, normalise(amp, base.keep), rssi, y, base, fs)
+        prepared[li] = (t, normalise(amp, keep), rssi, y, fs)
 
-    t_start = max(p[0][0] for p in prepared.values())
+    t_start = max(p[0][0] for p in prepared.values()) + skip_start_s
     t_end = min(p[0][-1] for p in prepared.values())
-    starts = np.arange(t_start, t_end - window_s, step_s)
-    for s in starts:
-        # The calibration data is the reference itself: never test on it.
-        if any(s < c1 and s + window_s > c0 for c0, c1 in calib):
-            continue
+    for s in np.arange(t_start, t_end - window_s, step_s):
         feats, labels, ok = [], [], True
         for li in links:
-            t, a, rssi, y, base, fs = prepared[li]
+            t, a, rssi, y, fs = prepared[li]
             m = (t >= s) & (t < s + window_s)
             if m.sum() < min_packets:
                 ok = False
                 break
-            feats += window_features(a[m], rssi[m], base, fs)
+            feats += window_features(a[m], rssi[m], fs)
             labels.append(y[m])
         if not ok:
             continue
-        lab = np.concatenate(labels)
-        share = lab.mean()
+        share = np.concatenate(labels).mean()
         if purity > share > 1 - purity:     # window straddles a label change
             continue
         rows[s] = feats + [int(share >= 0.5)]

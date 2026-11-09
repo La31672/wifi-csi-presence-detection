@@ -37,10 +37,11 @@ python analysis/train.py --data "data/raw/*.csv"
 - [x] Hardware ready
 - [x] ESP-IDF v5.5 installed on macOS
 - [x] `csi_send` / `csi_recv` examples built for ESP32-S3
-- [ ] Boards flashed and first CSI data seen
+- [x] Boards flashed (`csi_send` / `csi_recv`) and first CSI data recorded (9 Nov)
+- [x] First test on my own data: Random Forest 93.1%, threshold baseline 87.7% (1 sender, empty vs. walking)
 - [x] Python logger saving CSV files (tested on a saved log)
 - [x] Feature + model pipeline tested on practice data (Random Forest 92.6% vs. baseline 81.5%)
-- [ ] First labelled recordings
+- [ ] More recordings: 3 senders, person standing still, different days
 
 ## Author
 

@@ -10,3 +10,6 @@
 | 2026-11-04 | Test on held-out recording sessions (leave-one-session-out) | Overlapping windows of one recording in both training and test would inflate the score |
 | 2026-11-04 | Features relative to a 10 s empty-room calibration, packets divided by their mean amplitude | Removes ESP32 gain jumps and day-to-day baseline drift |
 | 2026-11-04 | Practise the pipeline on the IALR ESP32-S3 recordings (MIT licence) before my own data exists | The code is ready and tested when my boards record |
+| 2026-11-09 | Excluded `empty_01` (renamed `bad_...`) | I was sitting near the boards while recording it, so it was not really empty |
+| 2026-11-09 | Calibrate every recording on a *different* empty recording | A file calibrated on itself looks normal by construction, which made the first test too optimistic |
+| 2026-11-09 | Replaced calibration-relative features with features computed inside each window; skip the first 10 s of each recording | The signal level jumped up to 13 dB between empty recordings minutes apart (honest test: RF 66%); movement inside a window was 4-10x higher with a person (RF 93.1%) |
