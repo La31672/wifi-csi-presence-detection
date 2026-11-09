@@ -17,7 +17,9 @@ python analysis/train.py --ialr data/external/csi-motion-detection --report anal
 
 ## How to record (important)
 
-- Start **every recording day** with an `empty` recording of at least 1 minute. Its first 10 s are the empty-room calibration; `person` recordings of the same day use it.
+- Record **at least two `empty` recordings every day** (1 minute each). Every recording is calibrated on a *different* empty recording of the same day (the one made just before it), as the real system will work: calibrate once, then watch.
+- During an `empty` recording **nobody may be in the room**. Start the logger with a delay and leave: `sleep 15 && python3 logger/csi_logger.py ... --label empty`.
+- A recording that went wrong: rename it, e.g. `bad_2026-11-09_empty_01.csv`, so the date pattern no longer matches it. Don't delete it; note why in the Data Card.
 - Record at least 1 minute per file, and several files per label on different days.
 - Keep the file names the logger gives (`<date>_<label>_<nr>.csv`): the date links a recording to its calibration.
 

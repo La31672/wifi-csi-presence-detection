@@ -46,17 +46,23 @@ def load_sessions(args):
 
 
 def features_for(sess, sessions, args):
-    """A recording with empty data calibrates itself. A recording without any
-    (e.g. a 'person' file) uses the empty-room recording of the same day made
-    closest before it, or the closest one after it if none came before.
-    File names start with the date: 2026-11-10_empty_01."""
-    if (sess.y == 0).sum() >= 10:
+    """Calibrate every recording on a *different* empty-room recording, as the
+    real system will work: calibrate once, then watch.
+
+    - A recording that holds both labels (e.g. the IALR sessions) calibrates on
+      its own first empty seconds.
+    - Otherwise (my one-label files) it uses the other empty recording of the
+      same day made closest before it, or the closest after it if none came
+      before. File names start with the date: 2026-11-10_empty_01.
+    """
+    if sess.y.min() == 0 and sess.y.max() == 1:
         return cp.session_features(sess, args.window, args.step)
     day = sess.name[:10]
-    empties = [o for o in sessions if o.name[:10] == day and (o.y == 0).sum() >= 10]
+    empties = [o for o in sessions
+               if o is not sess and o.name[:10] == day and (o.y == 0).sum() >= 10]
     if not empties:
-        raise SystemExit(f"{sess.name}: no empty-room recording from the same day to calibrate with. "
-                         "Record an 'empty' session first on every recording day.")
+        raise SystemExit(f"{sess.name}: no other empty-room recording from the same day to calibrate with. "
+                         "Record at least two 'empty' sessions on every recording day.")
     before = [o for o in empties if o.start <= sess.start]
     ref = max(before, key=lambda o: o.start) if before else min(empties, key=lambda o: o.start)
     print(f"  {sess.name}: calibrated with {ref.name}")
