@@ -34,6 +34,7 @@ class Session:
     amp: np.ndarray           # amplitude, packets x subcarriers
     rssi: np.ndarray          # dBm, per packet
     y: np.ndarray             # 0 = empty, 1 = person, per packet
+    start: float = 0.0        # laptop time of the first packet (orders recordings)
 
 
 # ---------------------------------------------------------------- loading
@@ -73,7 +74,8 @@ def load_logger_csv(path):
     ])
     t = (_unwrap_us(df["local_timestamp"].to_numpy()) - int(df["local_timestamp"].iloc[0])) / 1e6
     y = (~df["label"].astype(str).isin(EMPTY_LABELS)).astype(int).to_numpy()
-    return Session(path.stem, df["sender_mac"].to_numpy(), t, amps, df["rssi"].to_numpy(float), y)
+    start = float(df["host_time"].iloc[0]) if "host_time" in df else 0.0
+    return Session(path.stem, df["sender_mac"].to_numpy(), t, amps, df["rssi"].to_numpy(float), y, start)
 
 
 def load_ialr_folder(folder):
