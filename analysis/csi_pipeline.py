@@ -66,6 +66,8 @@ def load_logger_csv(path):
     """Load one file written by logger/csi_logger.py (my own recordings)."""
     path = Path(path)
     df = pd.read_csv(path, dtype={"sender_mac": str, "label": str, "csi": str})
+    if len(df) < 50:
+        raise ValueError(f"only {len(df)} packets")
     # Packets of one link must all have the same CSI length; keep the most common one.
     df = df[df["len"] == df.groupby("sender_mac")["len"].transform(lambda s: s.mode().iloc[0])]
     amps = np.vstack([

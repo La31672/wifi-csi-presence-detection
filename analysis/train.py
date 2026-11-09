@@ -41,8 +41,13 @@ def load_sessions(args):
     if args.ialr:
         folders = sorted(p for p in Path(args.ialr).glob("*_data") if (p / "all_csi_data.csv").exists())
         return [cp.load_ialr_folder(f) for f in folders]
-    files = sorted(glob.glob(args.data))
-    return [cp.load_logger_csv(f) for f in files]
+    sessions = []
+    for f in sorted(glob.glob(args.data)):
+        try:
+            sessions.append(cp.load_logger_csv(f))
+        except Exception as e:          # an empty or broken recording must not stop training
+            print(f"  skipped {Path(f).name}: {e}")
+    return sessions
 
 
 def metrics(y, p):
