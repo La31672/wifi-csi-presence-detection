@@ -117,7 +117,14 @@ def line_source(args):
         import serial  # pyserial
     except ImportError:
         sys.exit("pyserial is missing: run  pip install pyserial")
-    with serial.Serial(args.port, args.baud, timeout=1) as port:
+    # Open with DTR and RTS released. On the ESP32-S3's built-in USB port these
+    # lines are wired to reset/boot: if pyserial asserts them (its default), the
+    # chip is held in reset or restarts into download mode and sends nothing.
+    port = serial.Serial()
+    port.port, port.baudrate, port.timeout = args.port, args.baud, 1
+    port.dtr, port.rts = False, False
+    port.open()
+    with port:
         port.reset_input_buffer()
         while True:
             raw = port.readline()
