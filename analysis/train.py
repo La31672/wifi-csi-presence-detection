@@ -141,6 +141,14 @@ def main():
         for s in feats["session"].unique()
     }).T
 
+    # Share of windows called "person", per behaviour: for empty that is the false-alarm
+    # rate, for every other behaviour the detection rate.
+    per_behaviour = pd.DataFrame({
+        b: {name: p[(feats.behaviour == b).to_numpy()].mean() for name, p in preds.items()}
+        for b in sorted(feats["behaviour"].unique(), key=lambda b: (b != "empty", b))
+    }).T
+    per_behaviour.insert(0, "windows", feats["behaviour"].value_counts())
+
     rf = models["Random Forest"]().fit(feats[feature_cols], y)
     importance = pd.Series(rf.feature_importances_, index=feature_cols).sort_values(ascending=False)
 
@@ -156,8 +164,12 @@ def main():
         print(f"Model saved to {out} (senders: {', '.join(links)})")
 
     pd.set_option("display.float_format", lambda v: f"{v:.3f}")
+    pd.set_option("display.width", 200)
+    pd.set_option("display.max_columns", 20)
     print("\nLeave-one-session-out results (all windows):")
     print(summary)
+    print("\nShare of windows called 'person', per behaviour (empty = false alarms):")
+    print(per_behaviour)
     print("\nAccuracy per held-out session:")
     print(per_session)
     print("\nRandom Forest feature importance:")
@@ -173,6 +185,9 @@ def main():
             f"({int((y == 0).sum())} empty, {int((y == 1).sum())} person). "
             "Leave-one-session-out: every session is tested by a model that never saw it.\n\n"
             "## Overall\n\n" + summary.to_markdown(floatfmt=".3f") +
+            "\n\n## Share of windows called 'person', per behaviour\n\n"
+            "For `empty` this is the false-alarm rate; for every other behaviour the detection rate.\n\n"
+            + per_behaviour.to_markdown(floatfmt=".3f") +
             "\n\n## Accuracy per held-out session\n\n" + per_session.to_markdown(floatfmt=".3f") +
             "\n\n## Random Forest feature importance\n\n" + importance.to_frame("importance").to_markdown(floatfmt=".3f") + "\n"
         )

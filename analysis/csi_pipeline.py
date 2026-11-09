@@ -34,6 +34,7 @@ class Session:
     rssi: np.ndarray          # dBm, per packet
     y: np.ndarray             # 0 = empty, 1 = person, per packet
     start: float = 0.0        # laptop time of the first packet (orders recordings)
+    behaviour: str = ""       # label of a one-label recording: person, still, fidget, ...
 
 
 # ---------------------------------------------------------------- loading
@@ -74,7 +75,9 @@ def load_logger_csv(path):
     t = (_unwrap_us(df["local_timestamp"].to_numpy()) - int(df["local_timestamp"].iloc[0])) / 1e6
     y = (~df["label"].astype(str).isin(EMPTY_LABELS)).astype(int).to_numpy()
     start = float(df["host_time"].iloc[0]) if "host_time" in df else 0.0
-    return Session(path.stem, df["sender_mac"].to_numpy(), t, amps, df["rssi"].to_numpy(float), y, start)
+    behaviour = str(df["label"].mode().iloc[0])
+    return Session(path.stem, df["sender_mac"].to_numpy(), t, amps, df["rssi"].to_numpy(float), y, start,
+                   behaviour)
 
 
 def load_ialr_folder(folder):
@@ -194,6 +197,8 @@ def session_features(sess, window_s=1.5, step_s=0.75, skip_start_s=10.0, min_pac
     df.index.name = "t"
     df = df.reset_index()
     df.insert(0, "session", sess.name)
+    # Behaviour per window: "empty", or the recording's label (person, still, fidget ...).
+    df["behaviour"] = np.where(df["y"] == 0, "empty", sess.behaviour or "person")
     return df
 
 
