@@ -26,8 +26,9 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
-from sklearn.ensemble import RandomForestClassifier
-from sklearn.metrics import accuracy_score, f1_score
+from sklearn.ensemble import HistGradientBoostingClassifier, RandomForestClassifier
+from sklearn.linear_model import LogisticRegression
+from sklearn.metrics import accuracy_score, f1_score, roc_auc_score
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 from sklearn.svm import SVC
@@ -88,6 +89,10 @@ def make_models(feature_cols):
         "Random Forest": lambda: RandomForestClassifier(
             n_estimators=300, min_samples_leaf=2, class_weight="balanced", random_state=0, n_jobs=-1),
         "SVM": lambda: make_pipeline(StandardScaler(), SVC(kernel="rbf", C=1.0, class_weight="balanced")),
+        "Logistic Regression": lambda: make_pipeline(StandardScaler(),
+                                                     LogisticRegression(class_weight="balanced", max_iter=1000)),
+        "Gradient Boosting": lambda: HistGradientBoostingClassifier(
+            max_iter=200, learning_rate=0.05, class_weight="balanced", random_state=0),
     }
 
 
@@ -123,6 +128,7 @@ def main():
 
     models = make_models(feature_cols)
     preds = {name: np.zeros(len(feats), dtype=int) for name in models}
+    scores = {name: np.zeros(len(feats)) for name in models}   # for AUC and equal-false-alarm comparison
     for held_out in feats["session"].unique():
         test = feats["session"] == held_out
         Xtr, ytr = feats.loc[~test], feats.loc[~test, "y"].to_numpy()
@@ -131,6 +137,13 @@ def main():
             cols = ["motion_ratio__all"] if name == "Threshold baseline" else feature_cols
             m = make().fit(Xtr[cols], ytr)
             preds[name][test.to_numpy()] = m.predict(Xte[cols])
+            if name == "Threshold baseline":
+                sc = Xte[cols[0]].to_numpy()
+            elif hasattr(m, "predict_proba"):
+                sc = m.predict_proba(Xte[cols])[:, 1]
+            else:                                   # SVM: distance from the decision boundary
+                sc = m.decision_function(Xte[cols])
+            scores[name][test.to_numpy()] = sc
 
     # Smoothing: alarm only if 2 of the last 3 windows agree (per session, in time order).
     smooth = np.zeros(len(feats), dtype=int)
@@ -141,6 +154,10 @@ def main():
 
     y = feats["y"].to_numpy()
     summary = pd.DataFrame({name: metrics(y, p) for name, p in preds.items()}).T
+    # Threshold-free comparison: AUC, and detection when every model is set to the same 10% false alarms.
+    for name, sc in scores.items():
+        summary.loc[name, "auc"] = roc_auc_score(y, sc)
+        summary.loc[name, "detection_at_10%_false_alarms"] = (sc[y == 1] > np.quantile(sc[y == 0], 0.90)).mean()
     per_session = pd.DataFrame({
         s: {name: accuracy_score(y[feats.session == s], p[feats.session == s]) for name, p in preds.items()}
         for s in feats["session"].unique()

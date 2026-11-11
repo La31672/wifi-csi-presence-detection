@@ -42,12 +42,16 @@ Movement relative to noise was 0.41–0.43 in all three empty rooms, whatever th
 | Model | Role |
 | --- | --- |
 | Threshold on the variation ratio | Baseline the AI must beat (threshold chosen on training sessions) |
-| Random Forest (300 trees) | Main model |
+| Random Forest (300 trees) | First main model |
 | SVM (RBF kernel) | Comparison |
+| Logistic Regression | Added 11 Nov: simplest learned model, strongest candidate so far |
+| Gradient Boosting | Added 11 Nov: comparison |
 
 **Testing:** leave-one-session-out. Each recording session is held out once and the
 models are trained on all the others, so overlapping windows of one recording are never
-in both training and test data. Reported: accuracy, F1, detection rate and false-alarm rate.
+in both training and test data. Reported: accuracy, F1, detection rate, false-alarm rate, AUC, and
+detection when every model is set to the same 10% false-alarm rate (the fair comparison).
+Full comparison: [`results/algorithm_comparison.md`](results/algorithm_comparison.md).
 
 ## Results
 
