@@ -120,16 +120,41 @@ def line_source(args):
     # Open with DTR and RTS released. On the ESP32-S3's built-in USB port these
     # lines are wired to reset/boot: if pyserial asserts them (its default), the
     # chip is held in reset or restarts into download mode and sends nothing.
-    port = serial.Serial()
-    port.port, port.baudrate, port.timeout = args.port, args.baud, 1
-    port.dtr, port.rts = False, False
-    port.open()
-    with port:
+    def open_port():
+        port = serial.Serial()
+        port.port, port.baudrate, port.timeout = args.port, args.baud, 1
+        port.dtr, port.rts = False, False
+        port.open()
         port.reset_input_buffer()
+        return port
+
+    # If the board drops off USB (weak cable, power dip when its WiFi starts),
+    # wait up to RECONNECT_S seconds for it to come back and keep recording.
+    RECONNECT_S = 30
+    port = open_port()
+    try:
         while True:
-            raw = port.readline()
+            try:
+                raw = port.readline()
+            except (serial.SerialException, OSError):
+                port.close()
+                print(f"  receiver disconnected, waiting up to {RECONNECT_S} s for it to come back ...")
+                t0 = time.time()
+                while True:
+                    time.sleep(1)
+                    try:
+                        port = open_port()
+                        print("  receiver back, recording continues")
+                        break
+                    except (serial.SerialException, OSError):
+                        if time.time() - t0 > RECONNECT_S:
+                            raise SystemExit("Receiver did not come back. Check the cable and that no other "
+                                             "program (monitor, live view) has the port open.")
+                continue
             if raw:
                 yield raw.decode("utf-8", errors="replace")
+    finally:
+        port.close()
 
 
 def main():
@@ -179,6 +204,8 @@ def main():
                     break
         except KeyboardInterrupt:
             pass
+        except SystemExit as e:          # receiver gone: keep what was recorded so far
+            print(e)
 
     print(f"Saved {kept} packets to {out_path} ({bad} damaged lines skipped)")
     for mac, c in sorted(counts.items()):
