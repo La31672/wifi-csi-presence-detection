@@ -1,0 +1,11 @@
+session_id,label,rows,purpose
+syn_01_empty,empty,1803,normal empty room; 3 malformed rows and 5 missing RSSI values
+syn_02_empty_gainjumps,empty,1800,"empty room, strong signal and gain jumps x0.7/x1.4 every 5 s"
+syn_03_person,person,1800,normal: person walking
+syn_04_person,person,1800,normal: person walking (different seed)
+syn_05_fidget,fidget,1800,"person staying in place, small movements in random bursts"
+syn_06_zero_packets,empty,0,missing data: file with header only (0 packets)
+syn_07_gap,empty,1440,missing data: no packets from 10 s to 16 s (receiver unplugged)
+syn_08_duplicates,person,1980,duplicate data: 10 % of the packets appear twice
+syn_09_zero_csi_sender3,empty,1800,zero data: sender 3 sends only zeros
+syn_10_zero_csi_all,empty,1800,zero data: every sender sends only zeros

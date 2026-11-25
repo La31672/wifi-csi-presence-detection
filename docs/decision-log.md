@@ -6,7 +6,7 @@
 | | 3 senders + 1 receiver | One USB stream and one clock, no syncing; three links cover the zone |
 | | ESP-NOW for sending packets | No router needed; receiver identifies senders by MAC address |
 | | Random Forest as main model, SVM for comparison, threshold as baseline | Random Forest worked best in similar ESP32-S3 projects and shows feature importance |
-| 2026-11-04 | ESP-IDF v5.5 via the command line on macOS, ESP32-S3 target only | Official Espressif framework required by esp-csi; installing one target saves space and time |
+| 2026-11-04 | ESP-IDF v5.3.2 via the command line on macOS, ESP32-S3 target only | Official Espressif framework required by esp-csi; installing one target saves space and time |
 | 2026-11-04 | Test on held-out recording sessions (leave-one-session-out) | Overlapping windows of one recording in both training and test would inflate the score |
 | 2026-11-04 | Features relative to a 10 s empty-room calibration, packets divided by their mean amplitude | Removes ESP32 gain jumps and day-to-day baseline drift |
 | 2026-11-04 | Practise the pipeline on the IALR ESP32-S3 recordings (MIT licence) before my own data exists | The code is ready and tested when my boards record |

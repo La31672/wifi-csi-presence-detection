@@ -29,7 +29,7 @@ from a charger; if a board shows `waiting for download`, press RST once.
 
 ## Setup on macOS (what I used)
 
-ESP-IDF v5.5 (`release/v5.5` branch), command-line install, ESP32-S3 target only.
+ESP-IDF v5.3.2 (`release/v5.5` branch), command-line install, ESP32-S3 target only.
 
 ```bash
 # 1. Apple command-line tools

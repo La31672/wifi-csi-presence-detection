@@ -1,0 +1,16 @@
+test_id,category,test,input,expected,actual,result,run_at
+TC01,Normal case,Empty room,syn_01_empty,EMPTY in 15/15 windows,EMPTY in 15/15 windows,PASS,2026-11-25 14:25
+TC02,Normal case,Person walking,syn_03_person,PERSON in 15/15 windows,PERSON in 15/15 windows,PASS,2026-11-25 14:25
+TC03,Normal case,"Person walking, weaker movement",syn_04_person,PERSON in 15/15 windows,PERSON in 15/15 windows,PASS,2026-11-25 14:25
+TC04,Manual calculation,Hand-calculated 4-packet window,HAND_WINDOW,"score 0.2500, 2 active subcarriers, PERSON","score 0.2500, 2 active subcarriers, PERSON",PASS,2026-11-25 14:25
+TC05,Manual calculation,Same window with all amplitudes x3 (gain),HAND_WINDOW x3,same score 0.2500 when every amplitude is x3,0.2500 vs 0.2500,PASS,2026-11-25 14:25
+TC06,Missing data,File with 0 packets,syn_06_zero_packets,"1 window, decision NO_DATA, no crash",1 window(s): NO_DATA,PASS,2026-11-25 14:25
+TC07,Missing data,No packets from 10 s to 16 s,syn_07_gap,"windows 10-16 s INSUFFICIENT_DATA (3), other 12 EMPTY","INSUFFICIENT_DATA at 10-12 s, 12-14 s, 14-16 s; EMPTY 12",PASS,2026-11-25 14:25
+TC08,Missing data,Malformed CSI rows and missing RSSI,syn_01_empty,"1803 rows read, 3 rejected, 1800 stored, 5 with RSSI NULL","1803 read, 3 rejected, 1800 stored, 5 with RSSI NULL",PASS,2026-11-25 14:25
+TC09,Zero data,One sender sends only zeros,syn_09_zero_csi_sender3,sender 3 NO_SIGNAL in 15 windows; zone decided by S1+S2: EMPTY 15/15,sender 3: NO_SIGNAL 15; EMPTY 15/15,PASS,2026-11-25 14:25
+TC10,Zero data,All senders send only zeros,syn_10_zero_csi_all,NO_SIGNAL in 15/15 windows (never EMPTY or PERSON),NO_SIGNAL in 15/15 windows,PASS,2026-11-25 14:25
+TC11,Duplicate data,10 % of packets received twice,syn_08_duplicates,"1980 rows, 180 duplicates ignored, 1800 stored; decisions identical to the de-duplicated file","1980 rows, 180 duplicates ignored, 1800 stored; decisions identical: True",PASS,2026-11-25 14:25
+TC12,Edge case,Score exactly equal to the threshold,score = 0.05,score = 0.05 -> EMPTY; score = 0.050001 -> PERSON,EMPTY; PERSON,PASS,2026-11-25 14:25
+TC13,Edge case,Fewer packets than the minimum,9 / 10 packets,9 packets -> INSUFFICIENT_DATA; 10 packets -> OK,INSUFFICIENT_DATA; OK,PASS,2026-11-25 14:25
+TC14,Edge case,Receiver gain jumps in an empty room,syn_02_empty_gainjumps,EMPTY in 15/15 windows despite gain jumps x0.7/x1.4,EMPTY in 15/15 windows,PASS,2026-11-25 14:25
+TC15,Edge case (known limit),Person fidgeting in place,syn_05_fidget,PERSON in 15/15 windows (a person is in the zone),PERSON in 0/15 windows,FAIL,2026-11-25 14:25

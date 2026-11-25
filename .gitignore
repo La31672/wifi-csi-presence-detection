@@ -29,3 +29,6 @@ firmware/*/sdkconfig
 firmware/*/sdkconfig.old
 firmware/*/managed_components/
 firmware/*/dependencies.lock
+
+# Week 2 baseline: generated database
+baseline/presence.db
