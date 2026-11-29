@@ -5,10 +5,11 @@ Plug in the receiver and run:
 
 A window shows
   - top:    PERSON IN ZONE (94%) / ZONE EMPTY, from the trained Random Forest
+  - below it: one box per sender, CONNECTED with packets/s or MISSING (no packet for 3 s)
   - middle: how much the signal moves, per sender, over the last 30 s
   - bottom: the current signal shape across subcarriers, per sender
-Every time the zone goes from empty to person, a line is added to
-data/detections_<date>.csv.
+Every time the zone goes from empty to person, the laptop plays an alarm sound
+(turn off with --no-sound) and a line is added to data/detections_<date>.csv.
 
 Without a trained model (analysis/models/presence_rf.joblib) it shows only the
 signal graphs. Create the model with:
@@ -21,6 +22,8 @@ Replay recordings instead of a live board (for testing or a demo without hardwar
 import argparse
 import csv
 import datetime as dt
+import platform
+import subprocess
 import sys
 import threading
 import time
@@ -38,6 +41,17 @@ from csi_logger import parse_line   # noqa: E402  same line reader as the logger
 
 HISTORY_S = 30.0          # seconds shown in the movement graph
 BUFFER_S = 6.0            # seconds of packets kept per sender
+MISSING_S = 3.0           # a sender with no packet for this long is shown as MISSING
+SENDERS = ["1a:00:00:00:00:01", "1a:00:00:00:00:02", "1a:00:00:00:00:03"]   # my 3 senders
+
+
+def play_alarm():
+    """Short alarm sound without blocking the window (macOS sound, else the terminal bell)."""
+    sound = "/System/Library/Sounds/Sosumi.aiff"
+    if platform.system() == "Darwin" and Path(sound).exists():
+        subprocess.Popen(["afplay", sound], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    else:
+        print("\a", end="", flush=True)
 
 
 class LiveDetector:
@@ -71,6 +85,15 @@ class LiveDetector:
         arr = self.arrivals.get(link, ())
         return (len(arr) - 1) / (arr[-1] - arr[0]) if len(arr) > 2 and arr[-1] > arr[0] else 0.0
 
+    def sender_status(self, expected):
+        """-> list of (link, connected, packets per second) for the expected and any other senders."""
+        with self.lock:
+            last = {li: arr[-1] for li, arr in self.arrivals.items() if arr}
+        now = max(last.values(), default=None)
+        links = list(expected) + sorted(li for li in last if li not in expected)
+        return [(li, now is not None and li in last and last[li] >= now - MISSING_S, self.packet_rate(li))
+                for li in links]
+
     def evaluate(self):
         """Compute features on the latest window of every sender and update the decision."""
         with self.lock:
@@ -98,14 +121,22 @@ class LiveDetector:
         if self.bundle is None:
             state["status"] = "no model"
         else:
-            missing = [li for li in self.bundle["links"] if li not in feats]
-            state["missing"] = missing
-            if missing:
+            links = self.bundle["links"]
+            missing = [li for li in links if li not in feats]
+            cols = self.bundle["feature_cols"]
+            per_sender = len(links) == 1 and missing and feats
+            state["missing"] = [] if per_sender else missing
+            if missing and not per_sender:
                 state["status"] = "waiting"
             else:
-                cols = self.bundle["feature_cols"]
-                x = pd.DataFrame([[feats[c.split("__")[0]][c.split("__")[1]] for c in cols]], columns=cols)
-                prob = float(self.bundle["model"].predict_proba(x)[0][1])
+                if per_sender:
+                    # Model trained on one link (old recordings), live data has other senders:
+                    # apply it to every sender and average the probabilities.
+                    x = pd.DataFrame([[f[c.split("__")[1]] for c in cols] for f in feats.values()], columns=cols)
+                    prob = float(self.bundle["model"].predict_proba(x)[:, 1].mean())
+                else:
+                    x = pd.DataFrame([[feats[c.split("__")[0]][c.split("__")[1]] for c in cols]], columns=cols)
+                    prob = float(self.bundle["model"].predict_proba(x)[0][1])
                 self.decisions.append(int(prob >= 0.5))
                 person = sum(self.decisions) >= self.smooth_k
                 state.update(status="person" if person else "empty", prob=prob)
@@ -160,11 +191,15 @@ def run_gui(det, args, stop, done):
         matplotlib.use("Agg")
     import matplotlib.pyplot as plt
 
-    fig = plt.figure(figsize=(11, 7.5))
+    fig = plt.figure(figsize=(11, 8.5))
     fig.canvas.manager.set_window_title("WiFi CSI presence – live")
-    gs = fig.add_gridspec(3, 1, height_ratios=[1.1, 2, 2], hspace=0.45)
-    ax_status, ax_move, ax_shape = (fig.add_subplot(gs[i]) for i in range(3))
+    gs = fig.add_gridspec(4, 1, height_ratios=[1.1, 0.55, 2, 2], hspace=0.5)
+    ax_status, ax_send, ax_move, ax_shape = (fig.add_subplot(gs[i]) for i in range(4))
     ax_status.axis("off")
+    ax_send.axis("off")
+    ax_send.set_title("Senders", loc="left", fontsize=11)
+    expected = args.senders
+    send_boxes = {}
     status_txt = ax_status.text(0.5, 0.7, "", ha="center", va="center", fontsize=28, weight="bold",
                                 transform=ax_status.transAxes,
                                 bbox=dict(boxstyle="round,pad=0.6", facecolor="#EEEEEE", edgecolor="none"))
@@ -225,8 +260,21 @@ def run_gui(det, args, stop, done):
             status_txt.set_text(f"WAITING FOR {miss}")
             status_txt.set_color("#333")
             status_txt.get_bbox_patch().set_facecolor("#F2D7A6")
-        rates = "   ".join(f"{l}: {det.packet_rate(l):.0f} pkt/s" for l in sorted(det.history))
-        info_txt.set_text(rates)
+        info_txt.set_text("model applied to each sender (trained on 1 sender)"
+                          if det.bundle and len(det.bundle["links"]) == 1 and det.bundle["links"][0] not in feats
+                          and feats else "")
+        senders = det.sender_status(expected)
+        for i, (link, ok, rate) in enumerate(senders):
+            if link not in send_boxes:
+                send_boxes[link] = ax_send.text(0, 0.45, "", ha="center", va="center", fontsize=11, weight="bold",
+                                                transform=ax_send.transAxes,
+                                                bbox=dict(boxstyle="round,pad=0.5", edgecolor="none"))
+            box = send_boxes[link]
+            box.set_x((i + 0.5) / max(len(senders), 3))
+            name = f"S{int(link[-2:], 16)}" if link.startswith("1a:00:00:00:00:") else link
+            box.set_text(f"{name}  {link[-5:]}\n" + (f"CONNECTED  {rate:.0f} pkt/s" if ok else "MISSING"))
+            box.set_color("white")
+            box.get_bbox_patch().set_facecolor("#1B998B" if ok else "#9AA5A8" if rate == 0 else "#C0392B")
 
         if s in ("person", "empty"):
             if s == "person" and last_status["v"] == "empty":
@@ -238,6 +286,8 @@ def run_gui(det, args, stop, done):
                         w.writerow(["time", "event", "confidence"])
                     w.writerow([dt.datetime.now().isoformat(timespec="seconds"), "entry", f"{st['prob']:.2f}"])
                 print(f"{dt.datetime.now():%H:%M:%S}  entry detected ({st['prob']:.0%})")
+                if not args.no_sound and not args.snapshot:
+                    play_alarm()
             last_status["v"] = s
         if args.snapshot:
             snapshots.append((st["now"], s, st.get("prob")))
@@ -268,9 +318,14 @@ def main():
     ap.add_argument("--model", default=str(ROOT / "analysis" / "models" / "presence_rf.joblib"))
     ap.add_argument("--baud", type=int, default=921600)
     ap.add_argument("--speed", type=float, default=1.0, help="replay speed (2 = twice as fast)")
+    ap.add_argument("--senders", nargs="*", default=None,
+                    help="sender MACs to show in the status panel (default: my 3 senders when live)")
+    ap.add_argument("--no-sound", action="store_true", help="no alarm sound on entry")
     ap.add_argument("--snapshot", help=argparse.SUPPRESS)   # headless test: save a PNG and exit
     args = ap.parse_args()
 
+    if args.senders is None:
+        args.senders = SENDERS if args.port else []
     bundle = None
     if Path(args.model).exists():
         import joblib
