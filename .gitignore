@@ -32,3 +32,6 @@ firmware/*/dependencies.lock
 
 # Week 2 baseline: generated database
 baseline/presence.db
+
+# Secrets (Telegram bot token)
+.env

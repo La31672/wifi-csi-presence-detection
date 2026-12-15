@@ -26,3 +26,25 @@ Without a saved model it shows the signal graphs only. The model has to be train
 same senders that are running: a model trained with one sender waits for that sender.
 It uses the same line reader as the logger and the same features as training
 (`analysis/csi_pipeline.py`), so live detection and training never drift apart.
+
+## Telegram alarm bot
+
+`--telegram` sends an alarm to Telegram when someone enters the zone and lets you ask the bot:
+`/status` (is someone in the zone, which senders are connected), `/last` (last 5 entries),
+`/mute 30` / `/unmute`, `/help`. It also warns when a connected sender stops sending.
+Only your own chat is answered.
+
+Setup once:
+
+1. In Telegram, open **@BotFather**, send `/newbot`, follow the steps and copy the token.
+2. `cp .env.example .env` and put the token after `TELEGRAM_BOT_TOKEN=`.
+   Never paste the token anywhere else; `.env` is in `.gitignore`.
+3. Send any message to your new bot, then run `python3 live/chatbot.py --setup`
+   and put the printed `TELEGRAM_CHAT_ID=...` line in `.env`.
+4. `python3 live/chatbot.py --test` should send you "Presence alarm bot is connected".
+
+Run:
+
+```bash
+python3 live/live_view.py --port /dev/cu.usbmodem1101 --telegram --zone "Lab 2.04"
+```

@@ -215,6 +215,11 @@ def run_gui(det, args, stop, done):
     lines_move, lines_shape = {}, {}
 
     log_path = ROOT / "data" / f"detections_{dt.date.today().isoformat()}.csv"
+    bot = None
+    if args.telegram:
+        from chatbot import from_env
+        bot = from_env(args.zone)
+        bot.notify(f"\u2705 Dashboard started \u2013 watching {args.zone}. Send /status any time.")
     last_status = {"v": None}
     snapshots = []
 
@@ -264,6 +269,9 @@ def run_gui(det, args, stop, done):
                           if det.bundle and len(det.bundle["links"]) == 1 and det.bundle["links"][0] not in feats
                           and feats else "")
         senders = det.sender_status(expected)
+        if bot:
+            bot.update_state(s, st.get("prob"), [(f"S{int(l[-2:], 16)}" if l.startswith("1a:00:00:00:00:") else l, ok, r)
+                                                 for l, ok, r in senders])
         for i, (link, ok, rate) in enumerate(senders):
             if link not in send_boxes:
                 send_boxes[link] = ax_send.text(0, 0.45, "", ha="center", va="center", fontsize=11, weight="bold",
@@ -288,6 +296,8 @@ def run_gui(det, args, stop, done):
                 print(f"{dt.datetime.now():%H:%M:%S}  entry detected ({st['prob']:.0%})")
                 if not args.no_sound and not args.snapshot:
                     play_alarm()
+                if bot:
+                    bot.entry(st["prob"])
             last_status["v"] = s
         if args.snapshot:
             snapshots.append((st["now"], s, st.get("prob")))
@@ -301,12 +311,17 @@ def run_gui(det, args, stop, done):
             update()
         update()
         fig.savefig(args.snapshot, dpi=90)
+        if bot:
+            bot.flush()
         stop.set()
         return snapshots
 
     from matplotlib.animation import FuncAnimation
     anim = FuncAnimation(fig, update, interval=step_ms, cache_frame_data=False)  # noqa: F841
     plt.show()
+    if bot:
+        bot.notify(f"\u23f9 Dashboard stopped \u2013 {args.zone} is no longer watched.")
+        bot.flush()
     stop.set()
 
 
@@ -321,6 +336,9 @@ def main():
     ap.add_argument("--senders", nargs="*", default=None,
                     help="sender MACs to show in the status panel (default: my 3 senders when live)")
     ap.add_argument("--no-sound", action="store_true", help="no alarm sound on entry")
+    ap.add_argument("--telegram", action="store_true",
+                    help="send alarms to Telegram and answer /status (token and chat id in .env)")
+    ap.add_argument("--zone", default="Zone 1", help="zone name used in Telegram messages")
     ap.add_argument("--snapshot", help=argparse.SUPPRESS)   # headless test: save a PNG and exit
     args = ap.parse_args()
 
